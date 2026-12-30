@@ -1,7 +1,7 @@
 // Runs the one-scroll flight: cover, Earth zoom, clouds, then the KArawBOT building.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js?v=4';
-import { makeCity } from './city.js?v=4';
+import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js?v=5';
+import { makeCity } from './city.js?v=5';
 import { COVER } from './cover.js';
 
 const $ = s => document.querySelector(s);
@@ -249,13 +249,12 @@ for (const p of [.95, .8, .72, .67, .62, .5, .35, .2, 0]) {   // draw each part 
 mark('drawn');
 // Time the heaviest moments on this computer, and soften the picture until each frame fits in a 60th of a second
 const cost = p => { const t = performance.now(); render(t, p); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
-const began = performance.now();
-for (let i = 0; i < 5; i++) {
-  if (performance.now() - began > 900) { PR = Math.min(PR, .75); renderer.setPixelRatio(PR); break; }   // very slow graphics: stop measuring
+for (let i = 0; i < 3; i++) {
   let worst = 0;
-  for (const p of [0, .3, .64, .72, .95]) { cost(p); worst = Math.max(worst, Math.min(cost(p), cost(p))); await breath(); }
-  if (worst < 12.5 || PR <= .75) break;
-  PR = Math.max(.75, PR * Math.max(.7, Math.sqrt(12 / worst))); renderer.setPixelRatio(PR);
+  for (const p of [0, .3, .72, .95]) { cost(p); worst = Math.max(worst, cost(p)); await breath(); }
+  if (worst < 14.5 || PR <= .8) break;
+  PR = Math.max(.8, PR * Math.max(.72, Math.sqrt(13.5 / worst))); renderer.setPixelRatio(PR);
+  if (worst > 45) break;                                       // very slow graphics: stop measuring
 }
 render(performance.now(), 0);
 bar(1); mark('ready');

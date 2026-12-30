@@ -76,6 +76,8 @@ export function makeCity(aniso = 4) {
     const far = Math.hypot(x, z);
     blocks.push([x, z, 9 + rnd() * 6, (rnd() < .07 && far > 130 ? 24 + rnd() * 26 : 6 + Math.floor(rnd() * 4) * 3.2), 9 + rnd() * 6, cols[Math.floor(rnd() * cols.length)]]);
   }
+  // Nearest to the final view first, so hidden walls are skipped by the graphics card
+  blocks.sort((a, b) => Math.hypot(a[0] + 15, a[1] - 47) - Math.hypot(b[0] + 15, b[1] - 47));
   const byH = new Map();
   blocks.forEach(b => { const k = Math.max(1, Math.round(b[3] / 6.4)); (byH.get(k) || byH.set(k, []).get(k)).push(b); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), C = new THREE.Color();
@@ -87,8 +89,8 @@ export function makeCity(aniso = 4) {
     scene.add(m);
   });
   // Rooftop water tanks
-  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 12), std(0x2d2e36), blocks.length);
-  blocks.forEach((b, i) => { M.compose(new THREE.Vector3(b[0] + b[2] * .25, b[3] + 1, b[1] - b[4] * .2), Q, new THREE.Vector3(1, 1, 1)); tanks.setMatrixAt(i, M); });
+  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 8), std(0x2d2e36), Math.min(260, blocks.length));
+  blocks.slice(0, 260).forEach((b, i) => { M.compose(new THREE.Vector3(b[0] + b[2] * .25, b[3] + 1, b[1] - b[4] * .2), Q, new THREE.Vector3(1, 1, 1)); tanks.setMatrixAt(i, M); });
   scene.add(tanks);
 
   // Hills on the horizon
@@ -101,7 +103,7 @@ export function makeCity(aniso = 4) {
   const spots = [[-37, 28], [-31, 26], [31, 26], [37, 28], [-40, 8], [-40, -8], [40, 8], [40, -8], [-40, -24], [40, -24]];
   for (let x = -130; x <= 130; x += 13) { if (Math.abs(x) > 60) spots.push([x, 32], [x + 5, 52]); }
   for (let x = -56; x <= 56; x += 16) if (Math.abs(Math.abs(x) - 52) > 9) spots.push([x, 53]);
-  const puffs = 34, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), std(0xffffff, 0, 0, { flatShading: true }), spots.length * puffs);
+  const puffs = 26, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), std(0xffffff, 0, 0, { flatShading: true }), spots.length * puffs);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1, 8), std(0x6b4b44), spots.length);
   const pinks = [0xf48fb4, 0xf7a9c4, 0xee6f9f, 0xfbc4d6];
   let n = 0;
@@ -109,7 +111,7 @@ export function makeCity(aniso = 4) {
     const h = 4 + rnd() * 1.6;
     M.compose(new THREE.Vector3(x, h / 2, z), Q, new THREE.Vector3(1, h, 1)); trunk.setMatrixAt(i, M);
     for (let k = 0; k < puffs; k++, n++) {
-      const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 2.9, s = .5 + rnd() * .62;
+      const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 2.9, s = .58 + rnd() * .68;
       M.compose(new THREE.Vector3(x + Math.cos(a) * r, h + .5 + rnd() * 2.9 - r * .38, z + Math.sin(a) * r), Q, new THREE.Vector3(s, s * .8, s));
       blo.setMatrixAt(n, M); blo.setColorAt(n, C.setHex(pinks[Math.floor(rnd() * 4)]));
     }
