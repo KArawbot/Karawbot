@@ -12,25 +12,45 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.53,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}`;
 
+// Soft cloud-like noise in a small repeating picture. Reading it is far cheaper than computing noise for every pixel.
+function noiseTexture(n = 256) {
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const out = new Uint8Array(n * n * 4);
+  for (let ch = 0; ch < 4; ch++) {
+    const f = new Float32Array(n * n); let amp = .55;
+    for (let g = 4; g <= 64; g *= 2, amp *= .52) {
+      const v = Float32Array.from({ length: g * g }, rnd), k = g / n, sm = t => t * t * (3 - 2 * t);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const X = x * k, Y = y * k, i = X | 0, j = Y | 0, a = sm(X - i), b = sm(Y - j), i1 = (i + 1) % g, j1 = (j + 1) % g;
+        f[y * n + x] += amp * ((v[j * g + i] * (1 - a) + v[j * g + i1] * a) * (1 - b) + (v[j1 * g + i] * (1 - a) + v[j1 * g + i1] * a) * b);
+      }
+    }
+    for (let i = 0; i < n * n; i++) out[i * 4 + ch] = Math.min(255, f[i] * 235);
+  }
+  const t = new THREE.DataTexture(out, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+const noise = { value: noiseTexture() };
+
 export function makeSky(tex) {
   const scene = new THREE.Scene();
   const group = new THREE.Group();
   scene.add(group);
 
   // The poster's own Milky Way fills the screen; slow noise bends it and moves light through the gas.
-  const u = { map: { value: tex }, t: { value: 0 }, dim: { value: 1 }, scl: { value: new THREE.Vector2(1, 1) }, off: { value: new THREE.Vector2() }, rot: { value: 0 } };
+  const u = { map: { value: tex }, noise, t: { value: 0 }, dim: { value: 1 }, scl: { value: new THREE.Vector2(1, 1) }, off: { value: new THREE.Vector2() }, rot: { value: 0 } };
   const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     depthWrite: false, depthTest: false, uniforms: u,
     vertexShader: `varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform sampler2D map;uniform float t,dim,rot;uniform vec2 scl,off;varying vec2 q;${NOISE}
+    fragmentShader: `uniform sampler2D map,noise;uniform float t,dim,rot;uniform vec2 scl,off;varying vec2 q;
       void main(){
         vec2 p=q*scl;p=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*p;
         vec2 uv=(p+off)*vec2(.5,.8889)+.5;
-        vec3 n=vec3(p*3.2,t*.05);
-        vec2 w=vec2(vn(n),vn(n+vec3(5.2,1.3,0.)))-.5;
+        vec2 w=texture2D(noise,p*.42+vec2(t*.0035,-t*.0025)).rg-.5;
         vec3 c=texture2D(map,uv+w*.016).rgb;
         float l=dot(c,vec3(.33));
-        float wave=fbm(vec3(p*2.1+vec2(t*.03,-t*.018),t*.045));
+        float wave=.5*(texture2D(noise,p*.36+vec2(t*.008,-t*.005)).b+texture2D(noise,p*.55-vec2(t*.006,t*.007)).a);
         c*=.70+.62*wave;
         c+=l*l*vec3(.30,.13,.34)*smoothstep(.45,.75,wave);
         gl_FragColor=vec4(c*dim,1.);
@@ -116,7 +136,6 @@ export function makeEarth(tx) {
     fragmentShader: `precision highp float;varying vec2 vUv;varying vec3 vL,vW;
       uniform sampler2D day,night,relief,i0,i1,i2,i3,i4;uniform float r0,r1,r2,r3,r4,t,daylight,clouds,dim;uniform vec3 sun,cam;
       const vec3 B=vec3(${b.x.toFixed(7)},${b.y.toFixed(7)},${b.z.toFixed(7)});
-      ${NOISE}
       vec3 toL(vec3 c){return pow(c,vec3(2.2));}
       void main(){
         vec3 l=normalize(vL),n=normalize(vW),v=normalize(cam-vW);
@@ -218,10 +237,10 @@ export function makeEarth(tx) {
 export function makeVeil() {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { a: { value: 0 }, t: { value: 0 }, z: { value: 1 }, asp: { value: 1 } },
+    uniforms: { noise, a: { value: 0 }, t: { value: 0 }, z: { value: 1 }, asp: { value: 1 } },
     vertexShader: `varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform float a,t,z,asp;varying vec2 q;${NOISE}
-      void main(){vec2 p=q*vec2(asp,1.);float f=fbm(vec3(p*z*1.5,t*.08))*.65+fbm(vec3(p*z*3.4+4.,t*.1))*.45;
+    fragmentShader: `uniform sampler2D noise;uniform float a,t,z,asp;varying vec2 q;
+      void main(){vec2 p=q*vec2(asp,1.);float f=texture2D(noise,p*z*.27+vec2(t*.012,0.)).r*.65+texture2D(noise,p*z*.62+vec2(.4,t*.014)).g*.45;
       float d=smoothstep(1.02-a*1.25,1.25-a*1.25+.12,f+.12);
       vec3 c=mix(vec3(.87,.85,.90),vec3(1.,.975,.96),smoothstep(.35,.8,f));gl_FragColor=vec4(c,clamp(d,0.,1.)*smoothstep(0.,.06,a));}`,
   });

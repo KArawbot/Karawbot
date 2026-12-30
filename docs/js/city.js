@@ -8,7 +8,8 @@ export function makeCity(aniso = 4) {
   const cam = new THREE.PerspectiveCamera(38, 1, .5, 900);
   let s0 = 11;
   const rnd = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647;
-  const std = (c, r = .8, m = 0, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...x });
+  // Simple matte shading everywhere: it looks the same in this light and costs a fraction on integrated graphics
+  const std = (color, r, m, x = {}) => new THREE.MeshLambertMaterial({ color, ...x });
 
   // Sky
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(800, 32, 24), new THREE.ShaderMaterial({
@@ -29,13 +30,10 @@ export function makeCity(aniso = 4) {
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
   scene.add(sun);
 
-  // Cheaper shading for the many small things
-  const plain = (c, x = {}) => new THREE.MeshLambertMaterial({ color: c, ...x });
-
   const add = (geo, mat, x, y, z, o = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
-    m.castShadow = o.cast !== false; m.receiveShadow = true;
+    m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false;
     if (o.ry) m.rotation.y = o.ry;
     (o.to || scene).add(m);
     return m;
@@ -47,7 +45,7 @@ export function makeCity(aniso = 4) {
   };
 
   // Ground, roads, plaza
-  add(new THREE.PlaneGeometry(1200, 1200), std(0xb59a86, 1), 0, -.02, 0, { cast: false }).rotation.x = -Math.PI / 2;
+  add(new THREE.PlaneGeometry(1200, 1200), std(0xb59a86, 1), 0, -.02, 0, { cast: false, receive: false }).rotation.x = -Math.PI / 2;
   const road = std(0x4a4a54, .95), mark = std(0xe9e4de, .9), pave = std(0xd9cfc8, .9);
   const flat = (w, d, m, x, y, z) => { const p = add(new THREE.PlaneGeometry(w, d), m, x, y, z, { cast: false }); p.rotation.x = -Math.PI / 2; return p; };
   flat(900, 14, road, 0, .02, 42); flat(14, 900, road, 52, .025, 0); flat(14, 900, road, -52, .025, 0); flat(900, 12, road, 0, .02, -46);
@@ -84,12 +82,12 @@ export function makeCity(aniso = 4) {
   byH.forEach((list, k) => {
     const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) { const top = i >= 8 && i < 16; uv.setXY(i, top ? .01 : uv.getX(i), top ? .01 : uv.getY(i) * k * .5); }
-    const m = new THREE.InstancedMesh(g, plain(0xffffff, { map: wallTex }), list.length);
+    const m = new THREE.InstancedMesh(g, std(0xffffff, 0, 0, { map: wallTex }), list.length);
     list.forEach((b, i) => { M.compose(new THREE.Vector3(b[0], b[3] / 2, b[1]), Q, new THREE.Vector3(b[2], b[3], b[4])); m.setMatrixAt(i, M); m.setColorAt(i, C.setHex(b[5])); });
-    m.receiveShadow = true; scene.add(m);
+    scene.add(m);
   });
   // Rooftop water tanks
-  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 12), plain(0x2d2e36), blocks.length);
+  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 12), std(0x2d2e36), blocks.length);
   blocks.forEach((b, i) => { M.compose(new THREE.Vector3(b[0] + b[2] * .25, b[3] + 1, b[1] - b[4] * .2), Q, new THREE.Vector3(1, 1, 1)); tanks.setMatrixAt(i, M); });
   scene.add(tanks);
 
@@ -103,8 +101,8 @@ export function makeCity(aniso = 4) {
   const spots = [[-37, 28], [-31, 26], [31, 26], [37, 28], [-40, 8], [-40, -8], [40, 8], [40, -8], [-40, -24], [40, -24]];
   for (let x = -130; x <= 130; x += 13) { if (Math.abs(x) > 60) spots.push([x, 32], [x + 5, 52]); }
   for (let x = -56; x <= 56; x += 16) if (Math.abs(Math.abs(x) - 52) > 9) spots.push([x, 53]);
-  const puffs = 34, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), plain(0xffffff, { flatShading: true }), spots.length * puffs);
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1, 8), plain(0x6b4b44), spots.length);
+  const puffs = 34, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), std(0xffffff, 0, 0, { flatShading: true }), spots.length * puffs);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1, 8), std(0x6b4b44), spots.length);
   const pinks = [0xf48fb4, 0xf7a9c4, 0xee6f9f, 0xfbc4d6];
   let n = 0;
   spots.forEach(([x, z], i) => {
@@ -123,7 +121,7 @@ export function makeCity(aniso = 4) {
   const hq = new THREE.Group(); scene.add(hq);
   const white = std(0xf7f5f3, .55), dark = std(0x23242c, .5, .3), warm = std(0xffe2bd, .9, 0, { emissive: 0xffb877, emissiveIntensity: .55 });
   const accent = std(0xe0347c, .5, 0, { emissive: 0xe0347c, emissiveIntensity: .35 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd0ea, roughness: .06, metalness: 0, transparent: true, opacity: .2, depthWrite: false });
+  const glass = new THREE.MeshBasicMaterial({ color: 0xbfd0ea, transparent: true, opacity: .16, depthWrite: false });
   const o = { to: hq };
   box(48, 1, 26, white, 0, 0, -8, o);                        // plinth
   box(46, .3, 24, warm, 0, 1, -8, { ...o, cast: false });    // hall floor

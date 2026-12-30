@@ -1,7 +1,7 @@
 // Runs the one-scroll flight: cover, Earth zoom, clouds, then the KArawBOT building.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js?v=3';
-import { makeCity } from './city.js?v=3';
+import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js?v=4';
+import { makeCity } from './city.js?v=4';
 import { COVER } from './cover.js';
 
 const $ = s => document.querySelector(s);
@@ -20,7 +20,7 @@ renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;                      // the building does not move, so its shadows are drawn once
 renderer.shadowMap.type = THREE.PCFShadowMap;
-const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
 const small = Math.min(innerWidth, innerHeight) < 600;
 let done = 0, total = 0;
@@ -226,15 +226,19 @@ function render(now, p) {
   if (!warming) document.body.classList.toggle('day', p > .645);
 }
 // ---- Get everything ready behind the still poster, one small step at a time, so the first flight is smooth. ----
-const breath = () => new Promise(r => setTimeout(r));
+const pipe = new MessageChannel(), queue = [];
+pipe.port1.onmessage = () => queue.shift()?.();
+const breath = () => new Promise(r => { queue.push(r); pipe.port2.postMessage(0); });
+const mark = n => performance.mark('site-' + n);
+mark('loaded');
 const bar = k => { $('#loadbar').style.transform = `scaleX(${.8 + .2 * k})`; };
 for (const t of [...Object.values(tx), ...layerFiles.map(l => l.tex)]) { renderer.initTexture(t); await breath(); }
-bar(.3);
+bar(.3); mark('uploaded');
 city = makeCity(aniso);
 await breath();
 city.update({ w: W, h: H, k: 1, t: 0 });
 await Promise.all([[sky.scene, skyCam], [earth.scene, earth.cam], [veil.scene, flatCam], [city.scene, city.cam], ...layers.map(l => [l.scene, flatCam])].map(a => renderer.compileAsync(...a)));
-bar(.6);
+bar(.6); mark('compiled');
 renderer.shadowMap.needsUpdate = true;
 const gl = renderer.getContext(), px = new Uint8Array(4);
 for (const p of [.95, .8, .72, .67, .62, .5, .35, .2, 0]) {   // draw each part of the flight once; the last one is the cover
@@ -242,6 +246,7 @@ for (const p of [.95, .8, .72, .67, .62, .5, .35, .2, 0]) {   // draw each part 
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // wait until the graphics card has really finished
   await breath();
 }
+mark('drawn');
 // Time the heaviest moments on this computer, and soften the picture until each frame fits in a 60th of a second
 const cost = p => { const t = performance.now(); render(t, p); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
 const began = performance.now();
@@ -253,7 +258,7 @@ for (let i = 0; i < 5; i++) {
   PR = Math.max(.75, PR * Math.max(.7, Math.sqrt(12 / worst))); renderer.setPixelRatio(PR);
 }
 render(performance.now(), 0);
-bar(1);
+bar(1); mark('ready');
 warming = false;
 
 if (scrollY > 1 || (location.hash && location.hash !== '#home')) settle(1);
