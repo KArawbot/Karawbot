@@ -29,6 +29,9 @@ export function makeCity(aniso = 4) {
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
   scene.add(sun);
 
+  // Cheaper shading for the many small things
+  const plain = (c, x = {}) => new THREE.MeshLambertMaterial({ color: c, ...x });
+
   const add = (geo, mat, x, y, z, o = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -81,12 +84,12 @@ export function makeCity(aniso = 4) {
   byH.forEach((list, k) => {
     const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) { const top = i >= 8 && i < 16; uv.setXY(i, top ? .01 : uv.getX(i), top ? .01 : uv.getY(i) * k * .5); }
-    const m = new THREE.InstancedMesh(g, std(0xffffff, .9, 0, { map: wallTex }), list.length);
+    const m = new THREE.InstancedMesh(g, plain(0xffffff, { map: wallTex }), list.length);
     list.forEach((b, i) => { M.compose(new THREE.Vector3(b[0], b[3] / 2, b[1]), Q, new THREE.Vector3(b[2], b[3], b[4])); m.setMatrixAt(i, M); m.setColorAt(i, C.setHex(b[5])); });
     m.receiveShadow = true; scene.add(m);
   });
   // Rooftop water tanks
-  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 12), std(0x2d2e36, .7), blocks.length);
+  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 12), plain(0x2d2e36), blocks.length);
   blocks.forEach((b, i) => { M.compose(new THREE.Vector3(b[0] + b[2] * .25, b[3] + 1, b[1] - b[4] * .2), Q, new THREE.Vector3(1, 1, 1)); tanks.setMatrixAt(i, M); });
   scene.add(tanks);
 
@@ -100,8 +103,8 @@ export function makeCity(aniso = 4) {
   const spots = [[-37, 28], [-31, 26], [31, 26], [37, 28], [-40, 8], [-40, -8], [40, 8], [40, -8], [-40, -24], [40, -24]];
   for (let x = -130; x <= 130; x += 13) { if (Math.abs(x) > 60) spots.push([x, 32], [x + 5, 52]); }
   for (let x = -56; x <= 56; x += 16) if (Math.abs(Math.abs(x) - 52) > 9) spots.push([x, 53]);
-  const puffs = 34, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), std(0xffffff, .95, 0, { flatShading: true }), spots.length * puffs);
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1, 8), std(0x6b4b44, .95), spots.length);
+  const puffs = 34, blo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), plain(0xffffff, { flatShading: true }), spots.length * puffs);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1, 8), plain(0x6b4b44), spots.length);
   const pinks = [0xf48fb4, 0xf7a9c4, 0xee6f9f, 0xfbc4d6];
   let n = 0;
   spots.forEach(([x, z], i) => {

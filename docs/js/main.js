@@ -1,7 +1,7 @@
 // Runs the one-scroll flight: cover, Earth zoom, clouds, then the KArawBOT building.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js';
-import { makeCity } from './city.js?v=2';
+import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js?v=3';
+import { makeCity } from './city.js?v=3';
 import { COVER } from './cover.js';
 
 const $ = s => document.querySelector(s);
@@ -72,8 +72,9 @@ const layers = layerFiles.map(l => {
 
 let W = 0, H = 0, PR = 1, F = null;
 PR = Math.min(devicePixelRatio || 1, small ? 2 : 1.75);
+const limit = () => { PR = Math.min(PR, Math.sqrt(3.2e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))); };  // very large screens
 function size() {
-  W = canvas.clientWidth; H = canvas.clientHeight;
+  W = canvas.clientWidth; H = canvas.clientHeight; limit();
   renderer.setPixelRatio(PR); renderer.setSize(W, H, false);
   F = COVER.fit(W, H);
 }
@@ -153,21 +154,10 @@ document.addEventListener('click', e => {
 $('#fly').addEventListener('click', () => fly(1));
 skip.addEventListener('click', () => { at = 1; goal = 1; land(); });
 
-// Slow graphics get a slightly softer picture instead of a choppy one. Measured on the cover, before the flight.
-let sum = 0, count = 0;
-function tune(ms) {
-  if (ms > 250) return;
-  sum += ms;
-  if (++count < 30) return;
-  if (sum / count > 24 && PR > .7) { PR = Math.max(.7, PR * .75); renderer.setPixelRatio(PR); }
-  sum = count = 0;
-}
-
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || journey.getBoundingClientRect().bottom < 0) { last = now; return; }
   advance(Math.min(.067, (now - last) / 1000));
-  if (onCover()) tune(now - last);
   render(now, at * .95);
   const showSkip = flying() && goal === 1; if (skip.hidden === showSkip) skip.hidden = !showSkip;
 }
@@ -252,6 +242,17 @@ for (const p of [.95, .8, .72, .67, .62, .5, .35, .2, 0]) {   // draw each part 
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // wait until the graphics card has really finished
   await breath();
 }
+// Time the heaviest moments on this computer, and soften the picture until each frame fits in a 60th of a second
+const cost = p => { const t = performance.now(); render(t, p); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+const began = performance.now();
+for (let i = 0; i < 5; i++) {
+  if (performance.now() - began > 900) { PR = Math.min(PR, .75); renderer.setPixelRatio(PR); break; }   // very slow graphics: stop measuring
+  let worst = 0;
+  for (const p of [0, .3, .64, .72, .95]) { cost(p); worst = Math.max(worst, Math.min(cost(p), cost(p))); await breath(); }
+  if (worst < 12.5 || PR <= .75) break;
+  PR = Math.max(.75, PR * Math.max(.7, Math.sqrt(12 / worst))); renderer.setPixelRatio(PR);
+}
+render(performance.now(), 0);
 bar(1);
 warming = false;
 
