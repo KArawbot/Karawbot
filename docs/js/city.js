@@ -199,6 +199,14 @@ export function makeCity(aniso = 4) {
   box(2.4, 1, 1.7, rw, 0, .35, 0, { to: bot }); box(2.1, .8, 1.5, accent, 0, 1.35, 0, { to: bot }); box(.12, .3, 1.2, dark, 1.2, .7, 0, { to: bot });
   for (const x of [-.75, .75]) for (const y of [-.8, .8]) add(wheel, dark, x, .4, y, { to: bot }).rotation.x = Math.PI / 2;
 
+  // Shadows are drawn once, so moving things carry a simple dark patch instead
+  const patch = new THREE.MeshBasicMaterial({ color: 0x1c1a26, transparent: true, opacity: .3, depthWrite: false });
+  [...movers.map(m => m[0]), bot].forEach(g => {
+    g.traverse(o => { o.castShadow = false; });
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(g === bot ? 2.9 : 4.6, 2.5), patch); s.rotation.x = -Math.PI / 2; s.position.set(.3, .07, 0); g.add(s);
+  });
+  arms.forEach(([T]) => T.traverse(o => { o.castShadow = false; }));
+
   const from = new THREE.Vector3(6, 235, 60), mid = new THREE.Vector3(-58, 62, 92), end = new THREE.Vector3(-15, 6.2, 47), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), tgt = new THREE.Vector3();
   return {
     scene, cam,

@@ -1,7 +1,7 @@
 // Runs the one-scroll flight: cover, Earth zoom, clouds, then the KArawBOT building.
 import * as THREE from '../vendor/three.module.min.js';
 import { makeSky, makeEarth, makeVeil, INSETS, BLR } from './space.js';
-import { makeCity } from './city.js';
+import { makeCity } from './city.js?v=2';
 import { COVER } from './cover.js';
 
 const $ = s => document.querySelector(s);
@@ -13,24 +13,31 @@ const journey = $('#journey'), canvas = $('#stage');
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
-catch (e) { document.body.classList.add('flat'); throw e; }        // no 3D here: the still poster stays as the cover
+catch (e) { gate.open(); document.body.classList.add('flat'); throw e; }        // no 3D here: the still poster stays as the cover
 renderer.autoClear = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;                      // the building does not move, so its shadows are drawn once
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const small = Math.min(innerWidth, innerHeight) < 600;
 let done = 0, total = 0;
-const loader = new THREE.TextureLoader();
-const load = (file, opt = {}) => new Promise((ok, no) => {
+// Pictures are decoded off the main thread, so loading never freezes the page
+const load = async (file, opt = {}, premultiply = false) => {
   total++;
-  loader.load(new URL('../img/' + file, import.meta.url).href, t => {
-    t.anisotropy = aniso; Object.assign(t, opt); t.needsUpdate = true;
-    done++; $('#loadbar').style.transform = `scaleX(${done / total})`; ok(t);
-  }, undefined, no);
-});
+  const url = new URL('../img/' + file, import.meta.url).href;
+  let t;
+  try {
+    const blob = await (await fetch(url, { credentials: 'same-origin' })).blob();
+    t = new THREE.Texture(await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'none' }));
+    t.flipY = false;
+  } catch { t = await new THREE.TextureLoader().loadAsync(url); t.premultiplyAlpha = premultiply; }
+  t.anisotropy = aniso; Object.assign(t, opt); t.needsUpdate = true;
+  done++; $('#loadbar').style.transform = `scaleX(${done / total * .8})`;
+  return t;
+};
 
 const tx = {};
 const files = { day: 'earth-day.jpg', night: 'earth-night.jpg', relief: 'earth-relief-clouds.jpg', sky: 'milkyway.jpg' };
@@ -40,13 +47,12 @@ await Promise.all([
   ...Object.entries(files).map(async ([k, f]) => {
     tx[k] = await load(f, ['day', 'night', 'relief', 'sky'].includes(k) ? { wrapS: THREE.RepeatWrapping } : {});
   }),
-  ...layerFiles.map(async l => { l.tex = await load(l.file, { premultiplyAlpha: true }); }),
+  ...layerFiles.map(async l => { l.tex = await load(l.file, {}, true); }),
   document.fonts?.load('800 80px Saira').catch(() => {}),
 ]);
 
 const sky = makeSky(tx.sky), earth = makeEarth(tx), veil = makeVeil();
-let city = null;
-const getCity = () => city || (city = makeCity(aniso));
+let city = null, warming = true;
 const skyCam = new THREE.PerspectiveCamera(62, 1, .1, 100);
 
 // Poster layers are flat pictures in the poster's own frame, drawn behind and in front of the live Earth.
@@ -65,9 +71,9 @@ const layers = layerFiles.map(l => {
 });
 
 let W = 0, H = 0, PR = 1, F = null;
+PR = Math.min(devicePixelRatio || 1, small ? 2 : 1.75);
 function size() {
   W = canvas.clientWidth; H = canvas.clientHeight;
-  PR = Math.min(devicePixelRatio || 1, small ? 2 : 1.75);
   renderer.setPixelRatio(PR); renderer.setSize(W, H, false);
   F = COVER.fit(W, H);
 }
@@ -79,7 +85,7 @@ const PLACES = [[60, 'Earth'], [16, 'India'], [4.5, 'South India'], [.9, 'Karnat
 const sunCover = new THREE.Vector3(...COVER.sun), sunDay = new THREE.Vector3(-.35, .45, .85), sun = new THREE.Vector3();
 const endDist = 1 + earth.altFor(.05);
 let spin = 0, last = performance.now(), T = 0, shown = '';
-const op = (el, v) => { el.style.opacity = v.toFixed(3); el.style.visibility = v < .01 ? 'hidden' : 'visible'; };
+const op = (el, v) => { if (warming) return; el.style.opacity = v.toFixed(3); el.style.visibility = v < .01 ? 'hidden' : 'visible'; };
 
 // ---- The flight. One scroll plays it from the cover to the building, then the page scrolls as usual. ----
 const FLY = 3, BACK = 1.5;                                   // seconds down, seconds back up
@@ -147,10 +153,21 @@ document.addEventListener('click', e => {
 $('#fly').addEventListener('click', () => fly(1));
 skip.addEventListener('click', () => { at = 1; goal = 1; land(); });
 
+// Slow graphics get a slightly softer picture instead of a choppy one. Measured on the cover, before the flight.
+let sum = 0, count = 0;
+function tune(ms) {
+  if (ms > 250) return;
+  sum += ms;
+  if (++count < 30) return;
+  if (sum / count > 24 && PR > .7) { PR = Math.max(.7, PR * .75); renderer.setPixelRatio(PR); }
+  sum = count = 0;
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || journey.getBoundingClientRect().bottom < 0) { last = now; return; }
-  advance(Math.min(.1, (now - last) / 1000));
+  advance(Math.min(.067, (now - last) / 1000));
+  if (onCover()) tune(now - last);
   render(now, at * .95);
   const showSkip = flying() && goal === 1; if (skip.hidden === showSkip) skip.hidden = !showSkip;
 }
@@ -198,18 +215,16 @@ function render(now, p) {
     draw(true);
 
     const name = PLACES.find(x => ground >= x[0])[1];
-    if (name !== shown) { shown = name; capName.textContent = name; }
+    if (!warming && name !== shown) { shown = name; capName.textContent = name; }
     const km = (dist - 1) * 6371;
-    capAlt.textContent = 'Altitude ' + (km > 100 ? Math.round(km / 10) * 10 : km.toFixed(1)).toLocaleString('en-IN') + ' km';
+    if (!warming) capAlt.textContent = 'Altitude ' + (km > 100 ? Math.round(km / 10) * 10 : km.toFixed(1)).toLocaleString('en-IN') + ' km';
     op(cap, ss(.12, .18, p) * (1 - ss(.62, .66, p)));
     op(pin, ss(.26, .32, p) * (1 - ss(.62, .66, p)));
   } else { op(cap, 0); op(pin, 0); }
 
-  if (p > .5) getCity();
   if (p >= cut) {
     city.update({ w: W, h: H, k: clamp((p - cut) / .25), t: T });
     renderer.render(city.scene, city.cam);
-    if (city.shadowed) renderer.shadowMap.autoUpdate = true; city.shadowed = true;
   }
   const v = p < cut ? veilUp : veilDn;
   if (v > .001) {
@@ -218,16 +233,34 @@ function render(now, p) {
   }
   const cv = 1 - ss(.02, .09, p); op(cover, cv); op(hint, cv);
   op(arrive, ss(.84, .92, p));
-  document.body.classList.toggle('day', p > .645);
+  if (!warming) document.body.classList.toggle('day', p > .645);
 }
+// ---- Get everything ready behind the still poster, one small step at a time, so the first flight is smooth. ----
+const breath = () => new Promise(r => setTimeout(r));
+const bar = k => { $('#loadbar').style.transform = `scaleX(${.8 + .2 * k})`; };
+for (const t of [...Object.values(tx), ...layerFiles.map(l => l.tex)]) { renderer.initTexture(t); await breath(); }
+bar(.3);
+city = makeCity(aniso);
+await breath();
+city.update({ w: W, h: H, k: 1, t: 0 });
+await Promise.all([[sky.scene, skyCam], [earth.scene, earth.cam], [veil.scene, flatCam], [city.scene, city.cam], ...layers.map(l => [l.scene, flatCam])].map(a => renderer.compileAsync(...a)));
+bar(.6);
+renderer.shadowMap.needsUpdate = true;
+const gl = renderer.getContext(), px = new Uint8Array(4);
+for (const p of [.95, .8, .72, .67, .62, .5, .35, .2, 0]) {   // draw each part of the flight once; the last one is the cover
+  render(performance.now(), p);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // wait until the graphics card has really finished
+  await breath();
+}
+bar(1);
+warming = false;
+
 if (scrollY > 1 || (location.hash && location.hash !== '#home')) settle(1);
-render(performance.now(), at * .95);
+last = performance.now();
+render(last, at * .95);
 document.body.classList.add('live');
+const early = gate.want;
+gate.open();
 requestAnimationFrame(frame);
-// Build the street scene and upload the city maps now, so the flight never stutters
-setTimeout(() => {
-  INSETS.forEach(([n]) => renderer.initTexture(tx[n]));
-  getCity().update({ w: W, h: H, k: 0, t: 0 });
-  renderer.compile(city.scene, city.cam);
-}, 600);
+if (early && at === 0) setTimeout(() => { if (onCover()) fly(1); }, 350);   // the scroll made while loading
 window.__stage = { settle, fly, get at() { return at; } };

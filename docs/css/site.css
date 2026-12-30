@@ -49,7 +49,7 @@ header::before{content:"";position:absolute;inset:0 0 -40px;z-index:-1;backgroun
 #arrive{opacity:0;color:var(--ink);background:#fff;padding:22px 26px 20px;border-radius:14px;bottom:clamp(20px,5vh,56px);left:auto;right:max(16px,2.4vw);max-width:min(430px,calc(100vw - 32px))}
 #arrive h2{font-size:clamp(26px,2.7vw,36px)}#arrive p{margin:8px 0 6px}#arrive small{font-size:14px;color:#6a5560}
 #load{position:absolute;left:0;right:0;bottom:0;height:3px}#loadbar{display:block;height:100%;background:var(--hot);transform:scaleX(0);transform-origin:left;transition:transform .3s}
-.live #load{display:none}
+.live #load{display:none}.waiting #load{height:6px}
 
 #company{background:var(--blush)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,6vw,96px)}
