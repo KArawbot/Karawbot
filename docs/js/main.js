@@ -82,7 +82,7 @@ let spin = 0, last = performance.now(), T = 0, shown = '';
 const op = (el, v) => { el.style.opacity = v.toFixed(3); el.style.visibility = v < .01 ? 'hidden' : 'visible'; };
 
 // ---- The flight. One scroll plays it from the cover to the building, then the page scrolls as usual. ----
-const FLY = 6.5, BACK = 2.4;                                 // seconds down, seconds back up
+const FLY = 3, BACK = 1.5;                                   // seconds down, seconds back up
 let at = 0, goal = 0, from = 0, clock = 0, quietUntil = 0, lastWheel = 0;
 const flying = () => at !== goal, onCover = () => at === 0 && goal === 0;
 const skip = $('#skip');
