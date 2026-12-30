@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KArawBOT Robotics</title>
+<meta name="claude:search" content="Company website for KArawBOT, a robotics product company in Bengaluru. The cover shows a humanoid robot holding a live, turning Earth in front of a moving Milky Way. Scrolling zooms from orbit down to the city and lands at the company building, followed by products, mission, vision, a robot navigation demo, founder, careers, questions and contact. A cinematic 3D landing page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="KArawBOT builds robots in Bengaluru: humanoids, robot arms and mobile robots.">
+<meta name="theme-color" content="#06070d">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Saira:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#home">KArawBOT</a>
+  <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  <nav id="nav" aria-label="Main">
+    <a href="#company">Company</a><a href="#products">Products</a><a href="#technology">Technology</a><a href="#founder">Founder</a><a href="#careers">Careers</a><a class="cta" href="#contact">Talk to us</a>
+  </nav>
+</header>
+
+<main>
+<section id="journey" aria-label="From space to KArawBOT in Bengaluru">
+  <a id="home" class="anchor"></a>
+  <div id="view">
+    <canvas id="stage" role="img" aria-label="A humanoid robot holds the turning Earth in front of the Milky Way. Scrolling zooms down to Bengaluru, India, and arrives at the KArawBOT building."></canvas>
+    <div id="cover">
+      <h1>KArawBOT</h1>
+      <p>Humanoids, robot arms and mobile robots, built in Bengaluru.</p>
+    </div>
+    <div id="hint"><a class="btn" href="#products">See the robots</a><i></i><button id="fly">Scroll once to fly to Bengaluru</button></div>
+    <button id="skip" hidden>Skip the flight</button>
+    <div id="pin" aria-hidden="true"><i></i><b>KArawBOT</b><span>12.97° N, 77.59° E</span></div>
+    <div id="where" aria-hidden="true"><b>Earth</b><span></span></div>
+    <div id="arrive">
+      <h2>KArawBOT, Bengaluru</h2>
+      <p>Where our robots are designed and built.</p>
+      <small>The building is an artist’s concept.</small>
+    </div>
+    <div id="load" aria-hidden="true"><i id="loadbar"></i></div>
+  </div>
+</section>
+
+<section id="company" class="band">
+  <div class="wrap two">
+    <div>
+      <h2>Our mission</h2>
+      <p class="say">Put dependable robots beside people, so that heavy, repetitive and risky work gets done safely.</p>
+    </div>
+    <div>
+      <h2>Our vision</h2>
+      <p class="say">A world where any workplace, of any size, can put a capable robot to work.</p>
+    </div>
+    <ul class="vals" id="vals"></ul>
+    <small class="draft">Sample wording.</small>
+  </div>
+</section>
+
+<section id="products">
+  <div class="hum">
+    <div class="wrap">
+      <div>
+        <h2>KArawBOT One</h2>
+        <p class="kind">Humanoid</p>
+        <p>Two arms, two legs and hands made for human tools. It is meant for places that were built for people, where changing the building is not an option.</p>
+        <dl class="spec"><div><dt>170 cm</dt><dd>Height</dd></div><div><dt>15 kg</dt><dd>Carries</dd></div><div><dt>4 hours</dt><dd>Battery</dd></div></dl>
+        <a class="btn" href="#contact" data-topic="Humanoid">Ask about the humanoid</a>
+      </div>
+    </div>
+  </div>
+  <div class="pair">
+    <article class="arm">
+      <img src="img/arm.webp" width="1000" height="1000" loading="lazy" alt="White robot arm with dark joints and pink light rings, holding a pink box">
+      <h2>KArawBOT Arm</h2>
+      <p class="kind">Six-axis robot arm</p>
+      <p>For picking, assembly, machine loading and inspection. It bolts to a bench or rides on the mobile robot, and stops when it meets a person.</p>
+      <dl class="spec"><div><dt>90 cm</dt><dd>Reach</dd></div><div><dt>8 kg</dt><dd>Lifts</dd></div><div><dt>0.05 mm</dt><dd>Repeats within</dd></div></dl>
+      <a href="#contact" data-topic="Robot arm">Ask about the robot arm</a>
+    </article>
+    <article class="amr">
+      <img src="img/amr.webp" width="1000" height="1000" loading="lazy" alt="Low white mobile robot carrying three shelves of parcels">
+      <h2>KArawBOT Cart</h2>
+      <p class="kind">Mobile robot</p>
+      <p>Moves shelves, parcels and parts around a building on its own. It maps the floor as it goes, so there are no tracks or tape to lay.</p>
+      <dl class="spec"><div><dt>100 kg</dt><dd>Carries</dd></div><div><dt>1.5 m/s</dt><dd>Top speed</dd></div><div><dt>10 hours</dt><dd>Battery</dd></div></dl>
+      <a href="#contact" data-topic="Mobile robot">Ask about the mobile robot</a>
+    </article>
+  </div>
+  <p class="draft wrap">Product names, figures and pictures are samples.</p>
+</section>
+
+<section id="technology" class="band">
+  <div class="wrap">
+    <h2>Sense, plan, move</h2>
+    <p class="lead">Every mobile robot runs this loop many times a second. Tap the floor to give this one a destination, or drag a crate into its way.</p>
+    <canvas id="lab" tabindex="0" role="img" aria-label="Simulated warehouse floor seen from above. A robot scans with laser beams and drives around crates to the chosen point. Arrow keys move the destination."></canvas>
+    <dl id="loop">
+      <div><dt>Sense</dt><dd>Laser beams measure the distance to everything around the robot.</dd></div>
+      <div><dt>Plan</dt><dd>It finds the shortest route that keeps a safe gap from every obstacle.</dd></div>
+      <div><dt>Move</dt><dd>It follows the route, and plans again as soon as something changes.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="work" class="band">
+  <div class="wrap split">
+    <div><h2>Where our robots fit</h2><ul class="rows" id="rows"></ul></div>
+    <div><h2>How a project runs</h2><ol class="steps" id="steps"></ol></div>
+  </div>
+</section>
+
+<section id="founder">
+  <div class="wrap">
+    <p>Founder</p>
+    <h2>Vishnu KP</h2>
+    <p class="lead">“I started KArawBOT because good robots should not belong only to the biggest factories. We build ours in Bengaluru, we test them on real floors, and we stay with the people who use them.”</p>
+    <small>Sample message.</small>
+  </div>
+</section>
+
+<section id="careers" class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Build robots with us</h2>
+      <p class="lead">We want to hear from people who like seeing their work move. Tell us what you have built and what you want to build next.</p>
+      <ul class="jobs"><li><b>Robotics software engineer</b>Navigation and motion planning, full time</li><li><b>Mechanical design engineer</b>Joints, hands and covers, full time</li><li><b>Field engineer</b>Trials and support at customer sites, full time</li><li><b>Intern</b>Electronics or perception, six months</li></ul>
+      <small class="draft">Sample openings.</small><br>
+      <a class="btn" href="#contact" data-topic="Careers">Introduce yourself</a>
+    </div>
+    <div id="faq">
+      <h2>Common questions</h2>
+      <details open><summary>Where is KArawBOT based?</summary><p>In Bengaluru, Karnataka, India.</p></details>
+      <details><summary>Can we see a robot working on our own task?</summary><p>Yes, that is the best place to start. Describe the task in the form below and we will talk through what a trial would involve.</p></details>
+      <details><summary>Do we need to change our building?</summary><p>That depends on the task. Our aim is to fit the robot to the site, and we look at floors, doors, lighting and traffic before suggesting anything.</p></details>
+      <details><summary>Is it safe to work next to a robot?</summary><p>Safety is assessed for every site before a robot runs there. The assessment covers speed, stopping distance, contact force and who can enter the area.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Tell us what you want a robot to do</h2>
+      <p class="lead">A few lines are enough: the task, how often it happens, and where.</p>
+      <address><b>KArawBOT Robotics</b><br>12 Sample Road, Bengaluru 560001<br>Karnataka, India<br><a href="mailto:hello@example.com">hello@example.com</a><br>+91 00000 00000<br>Monday to Friday, 9:30 AM to 6:30 PM</address>
+      <small class="draft">Sample contact details.</small>
+    </div>
+    <form id="form" novalidate>
+      <label for="f-name">Name</label><input id="f-name" name="name" autocomplete="name" required>
+      <label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required>
+      <label for="f-topic">About</label><select id="f-topic" name="topic"><option>General enquiry</option><option>Humanoid</option><option>Robot arm</option><option>Mobile robot</option><option>Careers</option></select>
+      <label for="f-msg">Message</label><textarea id="f-msg" name="message" rows="5" required></textarea>
+      <button class="btn">Send message</button>
+      <p id="f-out" role="status"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#home">KArawBOT</a>
+    <nav aria-label="Footer"><a href="#company">Company</a><a href="#products">Products</a><a href="#technology">Technology</a><a href="#founder">Founder</a><a href="#careers">Careers</a><a href="#contact">Contact</a></nav>
+    <p>© <span id="yr">2026</span> KArawBOT, Bengaluru</p>
+    <p class="credit">Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio. City imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 and 2017), CC BY 4.0. Earth maps: NASA imagery via three.js. Poster textures: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0.</p>
+  </div>
+</footer>
+<script src="js/site.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
